@@ -20,15 +20,20 @@ export function MyReportsScreen({ navigation }: Props) {
   const [queued, setQueued] = useState<QueuedIncident[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [queueError, setQueueError] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [unownedLegacyCount, setUnownedLegacyCount] = useState(0);
   const load = useCallback(async () => {
-    setLoading(true); setError('');
-    const local = user ? await listIncidents(user.id).catch(() => []) : [];
-    setQueued(local);
-    setUnownedLegacyCount(await countUnownedLegacyIncidents().catch(() => 0));
+    setLoading(true); setError(''); setQueueError('');
+    try {
+      const local = user ? await listIncidents(user.id) : [];
+      setQueued(local);
+      setUnownedLegacyCount(await countUnownedLegacyIncidents());
+    } catch (cause) {
+      setQueueError(cause instanceof Error ? cause.message : 'Saved local reports could not be opened. They have not been deleted.');
+    }
     if (tokens) {
       try { const result = await getMyIncidents(tokens.accessToken); setIncidents(result.incidents); setPage(result.pagination.page); setHasMore(result.pagination.hasMore); }
       catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load reports.'); }
@@ -59,6 +64,7 @@ export function MyReportsScreen({ navigation }: Props) {
     <Text style={styles.title}>My reports</Text>
     {loading && <ActivityIndicator color={colors.primary} />}
     {!!error && <Text style={styles.error}>{error}</Text>}
+    {!!queueError && <Text accessibilityRole="alert" style={styles.legacyNotice}>{queueError}</Text>}
     {unownedLegacyCount > 0 && <Text style={styles.legacyNotice}>{unownedLegacyCount} report(s) saved by an older app version are preserved on this device but have no account association, so they will not sync automatically. Keep this app data and contact your project administrator for recovery.</Text>}
     {visibleLocal.map((item) => <Pressable key={item.localId} onPress={() => navigation.navigate('IncidentDetails', { localId: item.localId })} style={styles.card}>
       <View style={styles.row}><Text style={styles.category}>{getCategoryLabel(item.payload.incidentType)}</Text><SyncBadge state={item.syncStatus === 'synced' ? 'delivered' : item.syncStatus === 'failed' ? 'failed' : item.syncStatus === 'syncing' ? 'syncing' : 'pending'} /></View>

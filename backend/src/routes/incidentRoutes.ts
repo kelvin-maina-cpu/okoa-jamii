@@ -11,7 +11,7 @@ import {
 import { requireAuth } from '../middleware/auth.js';
 import { requirePermission, requireRoles } from '../middleware/authorize.js';
 import { UserRole } from '../types/roles.js';
-import { incidentRateLimiter } from '../middleware/rateLimiters.js';
+import { incidentRateLimiter as defaultIncidentRateLimiter } from '../middleware/rateLimiters.js';
 import { validateBody, validateQuery } from '../middleware/validate.js';
 import {
   createIncidentSchema,
@@ -21,6 +21,7 @@ import {
   responseActionSchema,
 } from '../validators/incidentValidators.js';
 
+export function createIncidentRoutes(incidentRateLimiter = defaultIncidentRateLimiter) {
 const router = Router();
 
 router.use(requireAuth);
@@ -40,4 +41,7 @@ router.post('/sos', incidentRateLimiter, validateBody(createSosSchema), createSo
 router.get('/my-incidents', validateQuery(myIncidentsQuerySchema), myIncidentsController);
 router.get('/:id', incidentDetailsController);
 
-export { router as incidentRoutes };
+return router;
+}
+
+export const incidentRoutes = createIncidentRoutes();

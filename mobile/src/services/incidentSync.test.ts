@@ -108,6 +108,16 @@ describe('offline incident synchronization manager', () => {
     expect(result).toMatchObject({ outcome: 'delivered', incidentId: 'server-id-1' });
   });
 
+  it('queues an SOS without GPS while offline and does not claim server receipt', async () => {
+    mocked.online = false;
+    const { location: _location, ...payloadWithoutGps } = payload;
+    const { submitIncidentLocallyFirst } = await syncModule();
+    const result = await submitIncidentLocallyFirst('sos', payloadWithoutGps, 'token', 'user-a');
+    expect(mocked.enqueueIncident).toHaveBeenCalledWith('sos', payloadWithoutGps, 'user-a');
+    expect(mocked.createSos).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ outcome: 'queued', localId: 'user-a:stable-client-id-0001' });
+  });
+
   it('retains the local record after a server outage for a later retry', async () => {
     const { ApiError } = await import('./apiClient.js');
     mocked.createIncident.mockRejectedValue(new ApiError('Service unavailable', 503));
@@ -118,16 +128,36 @@ describe('offline incident synchronization manager', () => {
     expect(mocked.markIncidentSynced).not.toHaveBeenCalled();
   });
 
-  it('accepts the backend idempotent duplicate response as confirmation of the original report', async () => {
-    mocked.createIncident.mockResolvedValue({ incident: { id: 'original-server-id', clientGeneratedId: payload.clientGeneratedId }, duplicate: true, message: 'already received' });
+  it('retains an encrypted queue candidate for retry after HTTP 429', async () => {
+    const { ApiError } = await import('./apiClient.js');
+    mocked.createSos.mockRejectedValue(new ApiError('Too many requests. Try again later.', 429));
+    const sosItem = { ...queued, endpoint: 'sos' as const };
+    mocked.candidates = [sosItem]; mocked.records = [sosItem];
+    const { syncQueuedIncidents } = await syncModule();
+    const result = await syncQueuedIncidents('token', 'user-a');
+    expect(result).toMatchObject({ synced: 0, failed: 1, remaining: 1 });
+    expect(mocked.markIncidentPending).toHaveBeenCalledWith(sosItem.localId, 'The server is busy. The report remains saved for retry.');
+    expect(mocked.markIncidentFailed).not.toHaveBeenCalled();
+    expect(mocked.markIncidentSynced).not.toHaveBeenCalled();
+    expect(mocked.records).toContain(sosItem);
+  });
+
+  it('accepts an idempotent duplicate SOS response as confirmation of the original report', async () => {
+    const { location: _location, ...payloadWithoutGps } = payload;
+    const sosItem = { ...queued, endpoint: 'sos' as const, payload: payloadWithoutGps };
+    mocked.candidates = [sosItem]; mocked.records = [sosItem];
+    mocked.createSos.mockResolvedValue({ incident: { id: 'original-server-id', clientGeneratedId: payload.clientGeneratedId }, duplicate: true, message: 'already received' });
     const { syncQueuedIncidents } = await syncModule();
     await syncQueuedIncidents('token', 'user-a');
-    expect(mocked.markIncidentSynced).toHaveBeenCalledWith(queued.localId, 'original-server-id');
+    expect(mocked.createSos).toHaveBeenCalledWith(payloadWithoutGps, 'token');
+    expect(mocked.markIncidentSynced).toHaveBeenCalledWith(sosItem.localId, 'original-server-id');
   });
 
   it('uses one worker when two sync triggers arrive together', async () => {
     let finish!: (value: { incident: { id: string; clientGeneratedId: string }; duplicate: boolean; message: string }) => void;
-    mocked.createIncident.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const sosItem = { ...queued, endpoint: 'sos' as const };
+    mocked.candidates = [sosItem]; mocked.records = [sosItem];
+    mocked.createSos.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     const { syncQueuedIncidents } = await syncModule();
     const first = syncQueuedIncidents('token', 'user-a');
     const second = syncQueuedIncidents('token', 'user-a', { manual: true });
@@ -135,17 +165,19 @@ describe('offline incident synchronization manager', () => {
     await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
     finish({ incident: { id: 'server-id-1', clientGeneratedId: payload.clientGeneratedId }, duplicate: false, message: 'received' });
     await Promise.all([first, second]);
-    expect(mocked.createIncident).toHaveBeenCalledTimes(1);
+    expect(mocked.createSos).toHaveBeenCalledTimes(1);
   });
 
   it('restores interrupted sync state and syncs on a network restored event', async () => {
     mocked.online = false;
+    const sosItem = { ...queued, endpoint: 'sos' as const };
+    mocked.candidates = [sosItem]; mocked.records = [sosItem];
     const { startIncidentSyncManager, stopIncidentSyncManager } = await syncModule();
     await startIncidentSyncManager('token', 'user-a');
     expect(mocked.resetInterruptedSyncs).toHaveBeenCalledOnce();
     mocked.online = true;
     mocked.networkListener?.({ isConnected: true, isInternetReachable: true });
-    await vi.waitFor(() => expect(mocked.createIncident).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(mocked.markIncidentSynced).toHaveBeenCalledWith(sosItem.localId, 'server-id-1'));
     stopIncidentSyncManager();
   });
 });

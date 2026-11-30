@@ -1,16 +1,17 @@
 import 'dotenv/config';
 import http from 'node:http';
 import { Server } from 'socket.io';
-import { createApp } from './app.js';
 import { connectDatabase } from './config/database.js';
+import { validateRuntimeConfig } from './config/runtime.js';
+import { connectSharedRateLimitStore } from './config/rateLimitStore.js';
 import { autoEscalateStaleIncidents } from './services/incidentService.js';
 import { attachRealtimeServer } from './services/realtimeService.js';
-
-const port = Number(process.env.PORT || 5000);
+import mongoose from 'mongoose';
 
 async function start(): Promise<void> {
+  const config = validateRuntimeConfig();
+  const sharedRateLimitStore = await connectSharedRateLimitStore(config);
   await connectDatabase();
-  const checkMs = Math.max(15_000, Number(process.env.INCIDENT_ESCALATION_CHECK_INTERVAL_MS || 60_000));
   let escalationRunning = false;
   const escalationTimer = setInterval(async () => {
     if (escalationRunning) return;
@@ -18,17 +19,47 @@ async function start(): Promise<void> {
     try { await autoEscalateStaleIncidents(); }
     catch (error) { console.error('Incident escalation scheduler failed:', error instanceof Error ? error.message : error); }
     finally { escalationRunning = false; }
-  }, checkMs);
+  }, config.escalationCheckIntervalMs);
   escalationTimer.unref();
-  const app = createApp();
+  const { createApp } = await import('./app.js');
+  const app = createApp({
+    trustProxyCidrs: config.trustProxyCidrs,
+    createRateLimitStore: sharedRateLimitStore?.createStore,
+    rateLimitStoreReady: sharedRateLimitStore?.isReady,
+  });
   const server = http.createServer(app);
-  const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3000').split(',').map((origin) => origin.trim()).filter(Boolean);
-  const io = new Server(server, { cors: { origin: allowedOrigins } });
+  const io = new Server(server, { cors: { origin: config.allowedOrigins } });
   attachRealtimeServer(io);
-  server.listen(port, () => console.log(`Okoa Jamii API listening on http://localhost:${port}`));
+  server.listen(config.port, () => console.log(`Okoa Jamii API listening on port ${config.port}`));
+
+  let shuttingDown = false;
+  const shutdown = (signal: NodeJS.Signals) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    clearInterval(escalationTimer);
+    const timeout = setTimeout(() => {
+      console.error('Graceful shutdown timed out; forcing process exit.');
+      process.exit(1);
+    }, 10_000);
+    timeout.unref();
+    io.close(() => {
+      void Promise.all([mongoose.disconnect(), sharedRateLimitStore?.close()]).then(() => {
+        clearTimeout(timeout);
+        console.log(`Okoa Jamii API shut down after ${signal}.`);
+        process.exit(0);
+      }).catch((error: unknown) => {
+        clearTimeout(timeout);
+        console.error('Database disconnect failed during shutdown:', error instanceof Error ? error.name : 'Unknown error');
+        process.exit(1);
+      });
+    });
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }
 
 start().catch((error) => {
-  console.error('Unable to start Okoa Jamii API:', error instanceof Error ? error.message : 'Unknown error');
+  const isConfigurationError = error instanceof Error && /^(PORT|INCIDENT_ESCALATION|CORS_ORIGIN|MONGODB_URI|JWT_SECRET|OKOA_SMS_PROVIDER|RATE_LIMIT_|TRUST_PROXY_CIDRS|A real SMS provider)/.test(error.message);
+  console.error('Unable to start Okoa Jamii API:', isConfigurationError ? error.message : error instanceof Error ? error.name : 'Unknown error');
   process.exit(1);
 });

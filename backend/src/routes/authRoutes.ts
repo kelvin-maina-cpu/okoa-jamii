@@ -10,7 +10,7 @@ import {
 } from '../controllers/authController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requirePermission, requireRoles } from '../middleware/authorize.js';
-import { authRateLimiter } from '../middleware/rateLimiters.js';
+import { authRateLimiter as defaultAuthRateLimiter } from '../middleware/rateLimiters.js';
 import { validateBody } from '../middleware/validate.js';
 import {
   loginSchema,
@@ -20,6 +20,7 @@ import {
   registerSchema,
 } from '../validators/authValidators.js';
 
+export function createAuthRoutes(authRateLimiter = defaultAuthRateLimiter) {
 const router = Router();
 
 router.post('/register', authRateLimiter, validateBody(registerSchema), registerController);
@@ -38,4 +39,7 @@ router.post(
   provisionAdminController,
 );
 
-export { router as authRoutes };
+return router;
+}
+
+export const authRoutes = createAuthRoutes();

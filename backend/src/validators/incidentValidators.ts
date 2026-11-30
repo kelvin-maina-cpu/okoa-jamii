@@ -59,7 +59,7 @@ export const createIncidentSchema = z
 export const createSosSchema = z.object({
   incidentType: z.enum(INCIDENT_TYPES).optional(),
   description: z.string().trim().min(5).max(5000).optional(),
-  location: locationSchema,
+  location: locationSchema.optional(),
   addressOrArea: addressOrAreaSchema.optional(),
   occurredAt: occurredAtSchema,
   clientGeneratedId: clientGeneratedIdSchema,

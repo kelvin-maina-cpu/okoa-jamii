@@ -10,7 +10,7 @@
     "seed": "tsx src/seed.ts",
     "migrate:phase5-notifications": "tsx src/migrations/phase5IncidentNotificationIndexes.ts",
     "test": "vitest run",
-    "test:mobile": "vitest run --root ../mobile src/services/incidentQueue.test.ts src/services/incidentSync.test.ts --config ../backend/vitest.config.ts",
+    "test:mobile": "vitest run --root ../mobile src/services/incidentQueue.test.ts src/services/incidentSync.test.ts src/services/sosSubmission.test.ts --config ../backend/vitest.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -24,6 +24,8 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.12.3",
     "morgan": "^1.12.1",
+    "rate-limit-redis": "^6.0.2",
+    "redis": "^6.4.0",
     "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },

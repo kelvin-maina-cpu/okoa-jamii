@@ -35,11 +35,11 @@ function AuthNavigation() {
   const { user, tokens, initializing } = useAuth();
 
   useEffect(() => {
-    initializeIncidentDatabase();
+    void initializeIncidentDatabase().catch(() => undefined);
   }, []);
 
   useEffect(() => {
-    if (user && tokens) void startIncidentSyncManager(tokens.accessToken, user.id);
+    if (user && tokens) void startIncidentSyncManager(tokens.accessToken, user.id).catch(() => undefined);
     else stopIncidentSyncManager();
     return stopIncidentSyncManager;
   }, [tokens, user]);

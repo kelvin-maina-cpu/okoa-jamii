@@ -6,7 +6,7 @@ export function cookieOptions() {
   return {
     httpOnly: true,
     secure,
-    sameSite: (secure ? 'none' : 'lax') as 'none' | 'lax',
+    sameSite: 'lax' as const,
     path: '/',
   };
 }

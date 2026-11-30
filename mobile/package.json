@@ -11,9 +11,11 @@
     "export": "expo export --platform web"
   },
   "dependencies": {
+    "@noble/ciphers": "^2.4.0",
     "@react-navigation/native": "^7.5.2",
     "@react-navigation/native-stack": "^7.21.1",
     "expo": "~54.0.36",
+    "expo-crypto": "~15.0.8",
     "expo-document-picker": "~14.0.8",
     "expo-image-picker": "~17.0.11",
     "expo-location": "~19.0.8",

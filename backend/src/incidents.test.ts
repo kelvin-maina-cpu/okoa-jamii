@@ -144,6 +144,29 @@ describe('Incident reporting module', () => {
     expect(AuditLog.create).toHaveBeenCalledWith(expect.objectContaining({ action: 'incident.sos.created' }));
   });
 
+  it('accepts an SOS without GPS coordinates and keeps critical pending priority', async () => {
+    vi.spyOn(Incident, 'findOne').mockResolvedValue(null);
+    vi.spyOn(AuditLog, 'create').mockResolvedValue({} as never);
+    const createSpy = vi.spyOn(Incident, 'create').mockResolvedValue(makeIncident({
+      location: undefined,
+      priority: 'critical',
+      status: 'pending',
+    }) as never);
+
+    const response = await request(createApp())
+      .post('/api/incidents/sos')
+      .set(authHeader())
+      .send({ clientGeneratedId: 'locationless-sos-client-01' });
+
+    expect(response.status).toBe(201);
+    expect(response.body.incident.priority).toBe('critical');
+    expect(response.body.incident.status).toBe('pending');
+    expect(response.body.incident.location).toBeNull();
+    expect(createSpy).toHaveBeenCalledWith(expect.objectContaining({
+      priority: 'critical', status: 'pending', location: undefined,
+    }));
+  });
+
   it('rejects coordinates outside valid ranges', async () => {
     const createSpy = vi.spyOn(Incident, 'create');
 

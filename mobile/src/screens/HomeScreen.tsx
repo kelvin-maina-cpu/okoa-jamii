@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CategorySelector } from '../components/CategorySelector';
 import { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
-import { captureCurrentLocation, LOCATION_PERMISSION_RECOVERY } from '../services/locationService';
 import { submitIncidentLocallyFirst } from '../services/incidentSync';
+import { prepareSosSubmission } from '../services/sosSubmission';
 import { createClientGeneratedId } from '../utils/format';
 import { IncidentType } from '../types/incidents';
 import { colors } from '../theme/colors';
@@ -65,31 +65,31 @@ export function HomeScreen({ navigation }: Props) {
     const clientGeneratedId = createClientGeneratedId();
     const occurredAt = new Date().toISOString();
     try {
-      const captured = await captureCurrentLocation();
-      if (!captured.ok || !captured.location) {
-        Alert.alert('Location unavailable', `${captured.message}\n\n${LOCATION_PERMISSION_RECOVERY}`, [{ text: 'OK' }]);
-        return;
-      }
-      const payload = {
-        incidentType: category,
-        description: 'Emergency SOS activated. Immediate assistance requested.',
-        location: { latitude: captured.location.latitude, longitude: captured.location.longitude },
-        occurredAt,
-        clientGeneratedId,
-      };
+      const prepared = await prepareSosSubmission(category, clientGeneratedId, occurredAt);
+      const payload = prepared.payload;
+      const locationDetail = prepared.locationUnavailable
+        ? 'GPS unavailable; this SOS has no coordinates.'
+        : undefined;
       const result = await submitIncidentLocallyFirst('sos', payload, tokens.accessToken, user.id);
       if (result.outcome === 'delivered') {
         navigation.navigate('SubmissionResult', {
           outcome: 'delivered', incidentType: category, reference: result.incident?.reference,
           incidentId: result.incidentId, message: 'SOS received by the server.',
+          detail: prepared.locationUnavailable ? 'GPS unavailable; the SOS reached the server without coordinates.' : undefined,
         });
       } else if (result.outcome === 'queued') {
         navigation.navigate('SubmissionResult', {
-          outcome: 'queued', incidentType: category, localId: result.localId, message: result.message,
+          outcome: 'queued', incidentType: category, localId: result.localId,
+          message: prepared.locationUnavailable
+            ? 'SOS saved locally without coordinates; awaiting synchronization.'
+            : 'SOS saved locally; awaiting synchronization.',
+          detail: locationDetail,
         });
       } else {
         navigation.navigate('SubmissionResult', {
-          outcome: 'failed', incidentType: category, localId: result.localId, message: result.message,
+          outcome: 'failed', incidentType: category, localId: result.localId,
+          message: `Synchronization failed; report remains saved. ${result.message}`,
+          detail: locationDetail,
         });
       }
     } catch (error) {
