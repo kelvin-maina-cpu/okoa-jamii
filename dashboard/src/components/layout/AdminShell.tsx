@@ -51,11 +51,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   };
 
   if (loading || !session) {
-    return <main className="grid min-h-screen place-items-center bg-slate-100 text-slate-700">Loading secure session...</main>;
+    return <main className="app-atmosphere grid place-items-center text-slate-700">Loading secure session...</main>;
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
+    <div className="app-atmosphere text-slate-900">
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 p-4 md:grid-cols-[250px_1fr]">
         <aside className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="text-lg font-bold text-teal-900">Okoa Jamii Admin</h2>

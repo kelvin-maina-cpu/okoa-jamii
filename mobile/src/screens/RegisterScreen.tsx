@@ -1,37 +1,44 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../context/AuthContext';
+import { AppText } from '../components/ui/AppText';
+import { Alert } from '../components/ui/Alert';
+import { Button } from '../components/ui/Button';
+import { Screen } from '../components/ui/Screen';
+import { TextField } from '../components/ui/TextField';
 import { colors } from '../theme/colors';
+import { radii } from '../theme/layout';
 
 interface Props {
   onGoLogin: () => void;
+  onBack?: () => void;
 }
 
-export function RegisterScreen({ onGoLogin }: Props) {
+export function RegisterScreen({ onGoLogin, onBack }: Props) {
   const { register, registerLoading, errorMessage, clearError } = useAuth();
   const [fullName, setFullName] = useState('');
   const [emailOrPhone, setEmailOrPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const submit = async () => {
     clearError();
     if (!fullName.trim()) {
-      setValidationError('Full name is required.');
+      setValidationError('Enter your full name.');
       return;
     }
     if (!emailOrPhone.trim()) {
-      setValidationError('Email or phone is required.');
+      setValidationError('Enter your phone number or email address.');
       return;
     }
     if (password.length < 8) {
-      setValidationError('Password must have at least 8 characters.');
+      setValidationError('Your password needs at least 8 characters.');
       return;
     }
     if (password !== confirmPassword) {
-      setValidationError('Passwords do not match.');
+      setValidationError('The two passwords do not match.');
       return;
     }
 
@@ -50,135 +57,115 @@ export function RegisterScreen({ onGoLogin }: Props) {
         preferredLanguage: 'en',
       });
     } catch {
-      // Error state is shown from context.
+      // The context stores a citizen-friendly message.
     }
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.heading}>Create Account</Text>
-      <Text style={styles.subheading}>Citizen registration only. Administrative accounts are provisioned by authorized administrators.</Text>
+    <Screen scroll contentContainerStyle={styles.content}>
+      <View style={styles.topBar}>
+        {onBack ? (
+          <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Go back" style={styles.backButton} hitSlop={6}>
+            <Ionicons name="chevron-back" size={21} color={colors.text} />
+          </Pressable>
+        ) : <View style={styles.backButtonSpacer} />}
+        <AppText variant="overline">Citizen registration</AppText>
+      </View>
 
-      <TextInput
-        style={styles.input}
-        value={fullName}
-        onChangeText={setFullName}
-        placeholder="Full name"
-        placeholderTextColor={colors.mutedText}
-      />
-      <TextInput
-        style={styles.input}
-        value={emailOrPhone}
-        onChangeText={setEmailOrPhone}
-        placeholder="Email or phone"
-        autoCapitalize="none"
-        placeholderTextColor={colors.mutedText}
-      />
+      <View style={styles.heading}>
+        <AppText variant="display">Create your account</AppText>
+        <AppText variant="small">
+          A few details are all we need. Your reports are linked to your account so you can track their progress.
+        </AppText>
+      </View>
 
-      <View style={styles.passwordRow}>
-        <TextInput
-          style={styles.passwordInput}
+      <View style={styles.form}>
+        <TextField
+          label="Full name"
+          placeholder="e.g. Kelvin Maina"
+          value={fullName}
+          onChangeText={setFullName}
+          autoCapitalize="words"
+          autoComplete="name"
+          textContentType="name"
+          icon="person-outline"
+          returnKeyType="next"
+        />
+        <TextField
+          label="Phone number or email"
+          placeholder="0712 345 678"
+          value={emailOrPhone}
+          onChangeText={setEmailOrPhone}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          autoComplete="username"
+          icon="call-outline"
+          helper="Use a phone number or email that can reach you."
+          returnKeyType="next"
+        />
+        <TextField
+          label="Password"
+          placeholder="Create a password"
           value={password}
           onChangeText={setPassword}
-          placeholder="Password"
-          secureTextEntry={!showPassword}
-          placeholderTextColor={colors.mutedText}
+          secureTextEntry
+          icon="lock-closed-outline"
+          autoCapitalize="none"
+          autoComplete="new-password"
+          textContentType="newPassword"
+          helper="At least 8 characters."
+          returnKeyType="next"
         />
-        <Pressable onPress={() => setShowPassword((prev) => !prev)} style={styles.toggleButton}>
-          <Text style={styles.toggleText}>{showPassword ? 'Hide' : 'Show'}</Text>
+        <TextField
+          label="Confirm password"
+          placeholder="Re-enter your password"
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          secureTextEntry
+          icon="shield-checkmark-outline"
+          autoCapitalize="none"
+          autoComplete="new-password"
+          textContentType="newPassword"
+          returnKeyType="done"
+          onSubmitEditing={() => void submit()}
+        />
+      </View>
+
+      {validationError || errorMessage ? <Alert message={validationError ?? errorMessage ?? ''} /> : null}
+
+      <Button title="Create account" onPress={() => void submit()} loading={registerLoading} icon="checkmark-circle-outline" />
+
+      <View style={styles.signInRow}>
+        <AppText variant="small">Already registered?</AppText>
+        <Pressable onPress={onGoLogin} accessibilityRole="button" hitSlop={8}>
+          <AppText variant="label" color={colors.teal}>Sign in</AppText>
         </Pressable>
       </View>
 
-      <TextInput
-        style={styles.input}
-        value={confirmPassword}
-        onChangeText={setConfirmPassword}
-        placeholder="Confirm password"
-        secureTextEntry={!showPassword}
-        placeholderTextColor={colors.mutedText}
-      />
-
-      {(validationError || errorMessage) && <Text style={styles.errorText}>{validationError || errorMessage}</Text>}
-
-      <Pressable style={styles.primaryButton} onPress={submit} disabled={registerLoading}>
-        {registerLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Register</Text>}
-      </Pressable>
-
-      <Pressable onPress={onGoLogin}>
-        <Text style={styles.link}>Already registered? Sign in</Text>
-      </Pressable>
-    </View>
+      <AppText variant="caption" style={styles.footnote}>
+        Administrative accounts are provisioned by authorised administrators.
+      </AppText>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-    padding: 24,
+  content: { flexGrow: 1, gap: 18, paddingTop: 4, paddingBottom: 32 },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.pill,
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
-  },
-  heading: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: colors.primaryStrong,
-  },
-  subheading: {
-    color: colors.mutedText,
-    lineHeight: 20,
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: colors.text,
-  },
-  passwordRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.card,
     borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 8,
   },
-  passwordInput: {
-    flex: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 12,
-    color: colors.text,
-  },
-  toggleButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  toggleText: {
-    color: colors.primary,
-    fontWeight: '700',
-  },
-  errorText: {
-    color: colors.accent,
-    fontWeight: '600',
-  },
-  primaryButton: {
-    marginTop: 4,
-    backgroundColor: colors.primary,
-    borderRadius: 10,
-    alignItems: 'center',
-    paddingVertical: 14,
-  },
-  primaryText: {
-    color: '#fff',
-    fontWeight: '700',
-  },
-  link: {
-    color: colors.primary,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
+  backButtonSpacer: { width: 40, height: 40 },
+  heading: { gap: 6 },
+  form: { gap: 14 },
+  signInRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 2 },
+  footnote: { textAlign: 'center', lineHeight: 17 },
 });

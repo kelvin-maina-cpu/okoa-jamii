@@ -1,8 +1,17 @@
 import { StatusBar } from 'expo-status-bar';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, Theme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useEffect } from 'react';
+import {
+  useFonts,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  Inter_800ExtraBold,
+} from '@expo-google-fonts/inter';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { ForgotPasswordScreen } from './src/screens/ForgotPasswordScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -31,6 +40,19 @@ type RootStackParamList = {
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+const navigationTheme: Theme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    background: colors.ivory,
+    card: colors.surface,
+    text: colors.text,
+    border: colors.border,
+    primary: colors.teal,
+    notification: colors.red,
+  },
+};
+
 function AuthNavigation() {
   const { user, tokens, initializing } = useAuth();
 
@@ -47,25 +69,31 @@ function AuthNavigation() {
   if (initializing) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.teal} />
       </View>
     );
   }
 
   return (
-    <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <NavigationContainer theme={navigationTheme}>
+      <Stack.Navigator
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.ivory },
+          animation: 'slide_from_right',
+        }}
+      >
         {user ? (
           <>
             <Stack.Screen name="Home" component={HomeScreen} />
             <Stack.Screen name="ReportIncident" component={ReportIncidentScreen} />
             <Stack.Screen name="MyReports" component={MyReportsScreen} />
             <Stack.Screen name="IncidentDetails" component={IncidentDetailsScreen} />
-            <Stack.Screen name="SubmissionResult" component={SubmissionResultScreen} />
+            <Stack.Screen name="SubmissionResult" component={SubmissionResultScreen} options={{ gestureEnabled: false }} />
           </>
         ) : (
           <>
-            <Stack.Screen name="Welcome">
+            <Stack.Screen name="Welcome" options={{ animation: 'fade' }}>
               {({ navigation }) => (
                 <WelcomeScreen onLogin={() => navigation.navigate('Login')} onRegister={() => navigation.navigate('Register')} />
               )}
@@ -75,11 +103,14 @@ function AuthNavigation() {
                 <LoginScreen
                   onGoRegister={() => navigation.navigate('Register')}
                   onForgotPassword={() => navigation.navigate('ForgotPassword')}
+                  onBack={() => navigation.goBack()}
                 />
               )}
             </Stack.Screen>
             <Stack.Screen name="Register">
-              {({ navigation }) => <RegisterScreen onGoLogin={() => navigation.navigate('Login')} />}
+              {({ navigation }) => (
+                <RegisterScreen onGoLogin={() => navigation.navigate('Login')} onBack={() => navigation.goBack()} />
+              )}
             </Stack.Screen>
             <Stack.Screen name="ForgotPassword">
               {({ navigation }) => <ForgotPasswordScreen onBack={() => navigation.navigate('Login')} />}
@@ -87,16 +118,38 @@ function AuthNavigation() {
           </>
         )}
       </Stack.Navigator>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
     </NavigationContainer>
   );
 }
 
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_800ExtraBold,
+  });
+
+  // Render once fonts resolve; if loading fails, fall back to the system font rather than blocking the app.
+  if (!fontsLoaded && !fontError) {
+    return (
+      <SafeAreaProvider>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={colors.teal} />
+        </View>
+        <StatusBar style="light" />
+      </SafeAreaProvider>
+    );
+  }
+
   return (
-    <AuthProvider>
-      <AuthNavigation />
-    </AuthProvider>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <AuthNavigation />
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }
 
@@ -105,6 +158,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
+    backgroundColor: colors.ivory,
   },
 });

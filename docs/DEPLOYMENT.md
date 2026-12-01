@@ -12,6 +12,12 @@ The process refuses invalid production port/secret/database/CORS/proxy/rate-limi
 
 Create a project using repository root `dashboard`, install/build with that package's normal scripts, and set `NEXT_PUBLIC_API_BASE_URL` to the deployed API's `/api` base URL. Set exact production origins in backend `CORS_ORIGIN`. Preview deployments need their own explicitly permitted origins if browser access is needed. This public variable is compiled into the frontend and must never contain a secret.
 
+## Mobile web (Vercel)
+
+Create a separate Vercel project for this repository with Root Directory `mobile`. `mobile/vercel.json` configures the static Expo web export (`npm run export`) and its `dist` output. Set `EXPO_PUBLIC_API_BASE_URL` in the Vercel project to the deployed API's HTTPS `/api` base URL, then add the exact Vercel production domain (and any custom domain) to backend `CORS_ORIGIN`. This public variable is compiled into the frontend; never put credentials or other secrets in it.
+
+On web, authentication data and the incident-encryption key are encrypted with Web Crypto and stored in IndexedDB; native apps continue to use the OS secure store. Browser storage is not hardware-backed, and same-origin JavaScript can still use the key, so protect the deployment from script injection and keep dependencies current. Clearing browser site data can remove queued reports and their key.
+
 ## Mobile (EAS)
 
 `mobile/eas.json` defines development, preview and production profiles. Set `EXPO_PUBLIC_API_BASE_URL` to the HTTPS API base URL in the EAS environment used for the build. Public Expo variables are bundled into the app; never put credentials there. The current identifiers (`org.okoajamii.app`) are placeholders: replace them with identifiers owned by the releasing organization before store distribution. Run `eas init` in the mobile project to associate an actual Expo project, then configure app signing, privacy disclosures, store accounts and device testing. EAS builds have not been created by this repository workflow.

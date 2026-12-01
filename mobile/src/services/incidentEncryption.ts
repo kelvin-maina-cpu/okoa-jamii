@@ -1,6 +1,7 @@
 import { gcm } from '@noble/ciphers/aes.js';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
+import { getItemAsync, setItemAsync } from './secureStorage';
 
 const KEY_STORAGE_NAME = 'okoa_jamii_incident_encryption_key_v1';
 const ENVELOPE_PREFIX = 'ojenc:v1:';
@@ -53,7 +54,7 @@ async function readKey(allowCreate: boolean): Promise<Uint8Array> {
 
   keyPromise = (async () => {
     try {
-      const stored = await SecureStore.getItemAsync(KEY_STORAGE_NAME);
+      const stored = await getItemAsync(KEY_STORAGE_NAME);
       if (stored) {
         const key = fromHex(stored);
         if (key.length !== KEY_BYTES) throw new IncidentEncryptionError('The secure report encryption key is invalid. Existing reports were not deleted.');
@@ -64,7 +65,7 @@ async function readKey(allowCreate: boolean): Promise<Uint8Array> {
 
       const key = await Crypto.getRandomBytesAsync(KEY_BYTES);
       if (key.length !== KEY_BYTES) throw new IncidentEncryptionError('Secure random key generation failed. No report was saved.');
-      await SecureStore.setItemAsync(KEY_STORAGE_NAME, toHex(key), {
+      await setItemAsync(KEY_STORAGE_NAME, toHex(key), {
         keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
       });
       cachedKey = key;

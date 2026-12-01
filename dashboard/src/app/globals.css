@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f5f2f8;
+  --foreground: #17212b;
 }
 
 @theme inline {
@@ -12,11 +12,13 @@
   --font-mono: Consolas, "Courier New", monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+.app-atmosphere {
+  min-height: 100vh;
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse at 4% 2%, rgba(126, 99, 181, 0.15), transparent 38rem),
+    radial-gradient(ellipse at 96% 92%, rgba(236, 161, 117, 0.16), transparent 34rem),
+    radial-gradient(ellipse at 82% 30%, rgba(35, 137, 133, 0.07), transparent 30rem);
 }
 
 body {

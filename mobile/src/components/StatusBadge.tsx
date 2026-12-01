@@ -1,22 +1,31 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { getStatusLabel } from '../constants/incidents';
 import { colors } from '../theme/colors';
 import { IncidentPriority, IncidentStatus } from '../types/incidents';
+import { AppText } from './ui/AppText';
+import { radii } from '../theme/layout';
 
-const STATUS_STYLES: Record<IncidentStatus, { background: string; text: string }> = {
-  pending: { background: colors.warningSoft, text: colors.warning },
-  acknowledged: { background: colors.infoSoft, text: colors.primary },
-  assigned: { background: colors.infoSoft, text: colors.primary },
-  escalated: { background: colors.dangerSoft, text: colors.danger },
-  resolved: { background: colors.successSoft, text: colors.success },
+type Palette = { background: string; text: string; dot: string; icon: keyof typeof Ionicons.glyphMap };
+
+const STATUS_STYLES: Record<IncidentStatus, Palette> = {
+  pending: { background: colors.amberSoft, text: colors.amberText, dot: colors.amber, icon: 'time-outline' },
+  acknowledged: { background: colors.infoSoft, text: colors.info, dot: colors.info, icon: 'checkmark-circle-outline' },
+  assigned: { background: colors.mint, text: colors.tealStrong, dot: colors.teal, icon: 'person-add-outline' },
+  escalated: { background: colors.dangerSoft, text: colors.danger, dot: colors.red, icon: 'alert-circle-outline' },
+  resolved: { background: colors.successSoft, text: colors.success, dot: colors.success, icon: 'shield-checkmark-outline' },
 };
 
 export function StatusBadge({ status }: { status: IncidentStatus }) {
   const palette = STATUS_STYLES[status] ?? STATUS_STYLES.pending;
   return (
-    <View style={[styles.badge, { backgroundColor: palette.background }]}>
-      <Text style={[styles.badgeText, { color: palette.text }]}>{getStatusLabel(status)}</Text>
+    <View
+      style={[styles.badge, { backgroundColor: palette.background }]}
+      accessibilityLabel={`Status: ${getStatusLabel(status)}`}
+    >
+      <Ionicons name={palette.icon} size={12} color={palette.text} />
+      <AppText variant="caption" color={palette.text} style={styles.badgeText}>{getStatusLabel(status)}</AppText>
     </View>
   );
 }
@@ -24,41 +33,43 @@ export function StatusBadge({ status }: { status: IncidentStatus }) {
 export function PriorityBadge({ priority }: { priority: IncidentPriority }) {
   if (priority !== 'critical' && priority !== 'high') return null;
   return (
-    <View style={[styles.badge, { backgroundColor: colors.dangerSoft }]}>
-      <Text style={[styles.badgeText, { color: colors.danger }]}>
+    <View style={[styles.badge, { backgroundColor: colors.dangerSoft }]} accessibilityLabel={`Priority: ${priority}`}>
+      <Ionicons name="warning-outline" size={12} color={colors.danger} />
+      <AppText variant="caption" color={colors.danger} style={styles.badgeText}>
         {priority === 'critical' ? 'Critical' : 'High priority'}
-      </Text>
+      </AppText>
     </View>
   );
 }
 
 export type SyncState = 'delivered' | 'pending' | 'syncing' | 'failed';
 
-const SYNC_STYLES: Record<SyncState, { label: string; background: string; text: string }> = {
-  delivered: { label: 'Received by server', background: colors.successSoft, text: colors.success },
-  pending: { label: 'Saved on device \u2013 waiting to sync', background: colors.warningSoft, text: colors.warning },
-  syncing: { label: 'Syncing with server...', background: colors.infoSoft, text: colors.primary },
-  failed: { label: 'Saved on device \u2013 sync failed', background: colors.dangerSoft, text: colors.danger },
+const SYNC_STYLES: Record<SyncState, { label: string } & Palette> = {
+  delivered: { label: 'Received by server', background: colors.successSoft, text: colors.success, dot: colors.success, icon: 'cloud-done-outline' },
+  pending: { label: 'Saved on device · waiting to sync', background: colors.amberSoft, text: colors.amberText, dot: colors.amber, icon: 'cloud-upload-outline' },
+  syncing: { label: 'Syncing with server…', background: colors.infoSoft, text: colors.info, dot: colors.info, icon: 'sync-outline' },
+  failed: { label: 'Saved on device · sync failed', background: colors.dangerSoft, text: colors.danger, dot: colors.red, icon: 'cloud-offline-outline' },
 };
 
 export function SyncBadge({ state }: { state: SyncState }) {
   const palette = SYNC_STYLES[state];
   return (
-    <View style={[styles.badge, { backgroundColor: palette.background }]}>
-      <Text style={[styles.badgeText, { color: palette.text }]}>{palette.label}</Text>
+    <View style={[styles.badge, { backgroundColor: palette.background }]} accessibilityLabel={palette.label}>
+      <Ionicons name={palette.icon} size={12} color={palette.text} />
+      <AppText variant="caption" color={palette.text} style={styles.badgeText}>{palette.label}</AppText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   badge: {
-    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: radii.pill,
     paddingVertical: 5,
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     alignSelf: 'flex-start',
   },
-  badgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
+  badgeText: { fontSize: 11.5, fontFamily: 'Inter_600SemiBold', lineHeight: 15 },
 });

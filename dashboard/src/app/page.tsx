@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export default function Home() {
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-100 px-4">
+    <main className="app-atmosphere grid place-items-center px-4">
       <section className="max-w-2xl rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <h1 className="text-4xl font-black text-teal-900">Okoa Jamii Dashboard</h1>
         <p className="mt-4 text-slate-700">

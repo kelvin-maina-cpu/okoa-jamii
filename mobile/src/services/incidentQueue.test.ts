@@ -157,7 +157,10 @@ vi.mock('expo-network', () => ({
   getNetworkStateAsync: async () => ({ isConnected: syncMocks.online, isInternetReachable: syncMocks.online }),
   addNetworkStateListener: () => ({ remove: vi.fn() }),
 }));
-vi.mock('react-native', () => ({ AppState: { addEventListener: () => ({ remove: vi.fn() }) } }));
+vi.mock('react-native', () => ({
+  AppState: { addEventListener: () => ({ remove: vi.fn() }) },
+  Platform: { OS: 'ios' },
+}));
 vi.mock('./incidentApi', () => ({
   createIncident: syncMocks.createIncident,
   createSos: syncMocks.createSos,

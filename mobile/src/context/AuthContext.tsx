@@ -5,6 +5,7 @@ import { AuthTokens, AuthUser, LoginPayload, RegisterPayload } from '../types/au
 import * as authApi from '../services/authApi';
 import { ApiError } from '../services/apiClient';
 import { clearTokens, loadCachedUser, loadTokens, saveCachedUser, saveTokens } from '../services/secureAuthStorage';
+import { friendlyAuthError } from '../utils/errors';
 
 interface AuthState {
   user: AuthUser | null;
@@ -92,7 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const result = await authApi.login(payload);
       await handleAuthSuccess(result);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Unable to login');
+      setErrorMessage(friendlyAuthError(error, 'login'));
       throw error;
     } finally {
       setLoginLoading(false);
@@ -105,7 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const result = await authApi.register(payload);
       await handleAuthSuccess(result);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Unable to register');
+      setErrorMessage(friendlyAuthError(error, 'register'));
       throw error;
     } finally {
       setRegisterLoading(false);
@@ -164,8 +165,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!tokens) return;
     // Keep the default 15-minute access token fresh while the app remains foregrounded.
-    const refreshTimer = setTimeout(() => { void refreshSession().catch((error) => setErrorMessage(error instanceof Error ? error.message : 'Session refresh failed.')); }, 10 * 60 * 1000);
-    const refreshIfConnected = () => { void refreshSession().catch((error) => setErrorMessage(error instanceof Error ? error.message : 'Session refresh failed.')); };
+    const refreshTimer = setTimeout(() => { void refreshSession().catch((error) => setErrorMessage(friendlyAuthError(error, 'session'))); }, 10 * 60 * 1000);
+    const refreshIfConnected = () => { void refreshSession().catch((error) => setErrorMessage(friendlyAuthError(error, 'session'))); };
     const network = Network.addNetworkStateListener((state) => {
       if (state.isConnected && state.isInternetReachable !== false) refreshIfConnected();
     });

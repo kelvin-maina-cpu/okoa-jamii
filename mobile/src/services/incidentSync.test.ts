@@ -42,7 +42,10 @@ vi.mock('./incidentQueue', () => ({
   enqueueIncident: mocked.enqueueIncident,
   getIncident: mocked.getLocalIncident,
 }));
-vi.mock('react-native', () => ({ AppState: { addEventListener: () => ({ remove: vi.fn() }) } }));
+vi.mock('react-native', () => ({
+  AppState: { addEventListener: () => ({ remove: vi.fn() }) },
+  Platform: { OS: 'ios' },
+}));
 
 const payload: CreateIncidentInput = {
   incidentType: 'other', description: 'Urgent report near the market',

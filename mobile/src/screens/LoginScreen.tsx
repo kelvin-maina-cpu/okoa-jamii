@@ -1,24 +1,32 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../context/AuthContext';
+import { Brand } from '../components/Brand';
+import { AppText } from '../components/ui/AppText';
+import { Alert } from '../components/ui/Alert';
+import { Button } from '../components/ui/Button';
+import { Screen } from '../components/ui/Screen';
+import { TextField } from '../components/ui/TextField';
 import { colors } from '../theme/colors';
+import { radii } from '../theme/layout';
 
 interface Props {
   onGoRegister: () => void;
   onForgotPassword: () => void;
+  onBack?: () => void;
 }
 
-export function LoginScreen({ onGoRegister, onForgotPassword }: Props) {
+export function LoginScreen({ onGoRegister, onForgotPassword, onBack }: Props) {
   const { login, loginLoading, errorMessage, clearError } = useAuth();
   const [emailOrPhone, setEmailOrPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const submit = async () => {
     clearError();
     if (!emailOrPhone.trim() || !password) {
-      setValidationError('Enter your email/phone and password.');
+      setValidationError('Enter your phone number or email and your password.');
       return;
     }
 
@@ -26,122 +34,107 @@ export function LoginScreen({ onGoRegister, onForgotPassword }: Props) {
     try {
       await login({ emailOrPhone: emailOrPhone.trim(), password });
     } catch {
-      // Error is surfaced by context state.
+      // The context stores a citizen-friendly message.
     }
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.heading}>Welcome back</Text>
-      <Text style={styles.subheading}>Sign in to continue reporting and tracking incidents.</Text>
+    <Screen scroll contentContainerStyle={styles.content}>
+      <View style={styles.topBar}>
+        {onBack ? (
+          <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Go back" style={styles.backButton} hitSlop={6}>
+            <Ionicons name="chevron-back" size={21} color={colors.text} />
+          </Pressable>
+        ) : <View />}
+        <Brand size="sm" />
+      </View>
 
-      <TextInput
-        style={styles.input}
-        value={emailOrPhone}
-        onChangeText={setEmailOrPhone}
-        autoCapitalize="none"
-        placeholder="Email or phone"
-        placeholderTextColor={colors.mutedText}
-      />
-      <View style={styles.passwordRow}>
-        <TextInput
-          style={styles.passwordInput}
+      <View style={styles.heading}>
+        <AppText variant="display">Welcome back</AppText>
+        <AppText variant="small">Sign in to send SOS alerts and follow your incident reports.</AppText>
+      </View>
+
+      <View style={styles.form}>
+        <TextField
+          label="Phone number or email"
+          placeholder="e.g. 0712 345 678"
+          value={emailOrPhone}
+          onChangeText={setEmailOrPhone}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          autoComplete="username"
+          textContentType="username"
+          icon="person-outline"
+          returnKeyType="next"
+        />
+        <TextField
+          label="Password"
+          placeholder="Enter your password"
           value={password}
           onChangeText={setPassword}
-          secureTextEntry={!showPassword}
-          placeholder="Password"
-          placeholderTextColor={colors.mutedText}
+          secureTextEntry
+          icon="lock-closed-outline"
+          autoCapitalize="none"
+          autoComplete="current-password"
+          textContentType="password"
+          returnKeyType="done"
+          onSubmitEditing={() => void submit()}
         />
-        <Pressable onPress={() => setShowPassword((prev) => !prev)} style={styles.toggleButton}>
-          <Text style={styles.toggleText}>{showPassword ? 'Hide' : 'Show'}</Text>
+
+        <Pressable onPress={onForgotPassword} style={styles.forgot} accessibilityRole="button" hitSlop={8}>
+          <AppText variant="label" color={colors.teal}>Forgot password?</AppText>
         </Pressable>
       </View>
 
-      {(validationError || errorMessage) && <Text style={styles.errorText}>{validationError || errorMessage}</Text>}
+      {validationError || errorMessage ? <Alert message={validationError ?? errorMessage ?? ''} /> : null}
 
-      <Pressable style={styles.primaryButton} onPress={submit} disabled={loginLoading}>
-        {loginLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Sign In</Text>}
-      </Pressable>
+      <Button title="Sign in" onPress={() => void submit()} loading={loginLoading} icon="log-in-outline" />
 
-      <Pressable onPress={onForgotPassword}>
-        <Text style={styles.link}>Forgot password?</Text>
-      </Pressable>
+      <View style={styles.divider}>
+        <View style={styles.line} />
+        <AppText variant="caption">New to Okoa Jamii?</AppText>
+        <View style={styles.line} />
+      </View>
 
-      <Pressable onPress={onGoRegister}>
-        <Text style={styles.link}>Need an account? Register</Text>
-      </Pressable>
-    </View>
+      <Button title="Create a citizen account" onPress={onGoRegister} variant="secondary" icon="person-add-outline" />
+
+      <View style={styles.trustNote}>
+        <Ionicons name="shield-checkmark-outline" size={16} color={colors.teal} />
+        <AppText variant="caption" style={styles.trustText}>
+          Reports saved on this device are encrypted and stay available offline.
+        </AppText>
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-    padding: 24,
+  content: { flexGrow: 1, gap: 20, paddingTop: 4, paddingBottom: 32 },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.pill,
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
-  },
-  heading: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: colors.primaryStrong,
-  },
-  subheading: {
-    color: colors.mutedText,
-    lineHeight: 20,
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: colors.text,
+    borderColor: colors.border,
   },
-  passwordRow: {
+  heading: { gap: 6 },
+  form: { gap: 14 },
+  forgot: { alignSelf: 'flex-end', paddingVertical: 2 },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  line: { flex: 1, height: 1, backgroundColor: colors.border },
+  trustNote: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 10,
+    justifyContent: 'center',
+    gap: 7,
+    marginTop: 'auto',
+    paddingTop: 28,
     paddingHorizontal: 8,
   },
-  passwordInput: {
-    flex: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 12,
-    color: colors.text,
-  },
-  toggleButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  toggleText: {
-    color: colors.primary,
-    fontWeight: '700',
-  },
-  errorText: {
-    color: colors.accent,
-    fontWeight: '600',
-  },
-  primaryButton: {
-    marginTop: 4,
-    backgroundColor: colors.primary,
-    borderRadius: 10,
-    alignItems: 'center',
-    paddingVertical: 14,
-  },
-  primaryText: {
-    color: '#fff',
-    fontWeight: '700',
-  },
-  link: {
-    color: colors.primary,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
+  trustText: { flexShrink: 1, lineHeight: 17 },
 });
